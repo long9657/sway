@@ -37,3 +37,12 @@ client.background       #F8F8F2
 bar {
     swaybar_command waybar
 }
+
+# Swayfx: yay -S swayfx
+# Uncomment these if you want to use swayfx
+#corner_radius 12
+#shadows on
+#blur enable
+#blur_passes 3
+#blur_radius 7
+#default_dim_inactive 0.3
