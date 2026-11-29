@@ -3,7 +3,7 @@ username="$1"
 
 # Clone the repo
 echo "Cloning the EOS Community Sway repo..."
-git clone https://github.com/long9657/sway.git
+git clone -b noctalia https://github.com/long9657/sway.git
 
 # Check if nvidia-inst is installed
 # If it is, do the Nvidia stuff
@@ -35,6 +35,10 @@ pacman -S --noconfirm --noprogressbar --needed --disable-download-timeout $(< ./
 echo "Deploying user configs..."
 rsync -a sway/.config "/home/${username}/"
 rsync -a sway/home_config/ "/home/${username}/"
+
+# Noctalia: placeholder for the generated sway theme include, and i2c group for DDC brightness
+[ -f "/home/${username}/.config/sway/noctalia" ] || touch "/home/${username}/.config/sway/noctalia"
+usermod -aG i2c "${username}" 2>/dev/null || true
 
 # Add "NoDisplay" property to desktop files we don't want in the launcher
 echo "Adding custom local desktop files..."

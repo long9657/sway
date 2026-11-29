@@ -39,6 +39,13 @@ echo "Deploying user configs..."
 rsync -a .config "/home/${username}/"
 rsync -a home_config/ "/home/${username}/"
 
+# Noctalia: sway includes a theme file that Noctalia generates on first run.
+# Create an empty placeholder so sway does not error before that happens.
+[ -f "/home/${username}/.config/sway/noctalia" ] || touch "/home/${username}/.config/sway/noctalia"
+
+# Noctalia: allow DDC/CI external-monitor brightness (needs re-login)
+usermod -aG i2c "${username}" 2>/dev/null || true
+
 # Add "NoDisplay" property to desktop files we don't want in the launcher
 echo "Adding custom local desktop files..."
 

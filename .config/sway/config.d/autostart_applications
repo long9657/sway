@@ -1,8 +1,6 @@
-# Apply xed settings with self-destructing script
-exec ~/.config/sway/scripts/xed_setup.sh
-
-# Auth with polkit-gnome:
-exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+# Noctalia shell: bar, launcher, notifications, lock, idle, polkit agent,
+# wallpaper, OSDs, clipboard history, tray, network/bluetooth/audio panels
+exec_always --no-startup-id pgrep -x noctalia >/dev/null || noctalia
 
 # Import environment variables for user systemd service manager
 exec systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP
@@ -10,13 +8,6 @@ exec systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CU
 # Update dbus environments with display variables
 exec hash dbus-update-activation-environment 2>/dev/null && \
      dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP
-
-# Idle configuration
-exec swayidle idlehint 1
-exec_always swayidle -w before-sleep "gtklock -d"
-
-# Desktop notifications
-exec mako
 
 # Start foot server
 exec_always --no-startup-id foot --server
@@ -26,26 +17,15 @@ exec --no-startup-id fcitx5 -d
 # Autotiling
 exec autotiling
 
-# cliphist
-exec wl-paste --type text --watch cliphist store
-exec wl-paste --type image --watch cliphist store
-     
-# Network Applet
-exec nm-applet --indicator
-
 # Firewall Applet
 exec sleep 2 && firewall-applet
 
-exec sleep 2 && blueman-applet
 
 # Welcome App
 # exec eos-welcome --startdelay=3
 
 # Sway Fader
 # exec python3 ~/.config/sway/scripts/swayfader.py
-
-# nwg-drawer
-exec_always nwg-drawer -r -c 7 -is 90 -mb 10 -ml 50 -mr 50 -mt 10
 
 # Kanshi
 exec_always "pkill kanshi; kanshi &"

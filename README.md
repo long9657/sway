@@ -11,7 +11,7 @@
 1. In the live environment, choose "Fetch your install customization file" from the Welcome app.
 2. Type or paste the URL for the Sway user_commands.bash file.
 ```
-https://raw.githubusercontent.com/long9657/sway/main/setup_sway_isomode.bash
+https://raw.githubusercontent.com/long9657/sway/noctalia/setup_sway_isomode.bash
 ```
 ![welcome_install-customization-file](https://github.com/user-attachments/assets/b4b9e882-0e53-4e11-be10-a92e5b55cefb)
 
@@ -24,7 +24,7 @@ https://raw.githubusercontent.com/long9657/sway/main/setup_sway_isomode.bash
 
 Alternatively, you can add Sway after the installation is complete by cloning the repo and running the `sway-install.sh` script.
 
-    git clone https://github.com/long9657/sway.git
+    git clone -b noctalia https://github.com/long9657/sway.git
 
     cd sway
 
@@ -34,7 +34,8 @@ Alternatively, you can add Sway after the installation is complete by cloning th
 
 - Keyboard layout in: `~/.config/sway/config.d/input`
 - Screen settings in: `~/.config/sway/config.d/output`
-- Keybindings Cheatsheet: press keyboard icon in waybar
+- This branch (`noctalia`) replaces waybar, mako, fuzzel, nwg-drawer and gtklock with [Noctalia](https://noctalia.dev). Keybindings are in `~/.config/sway/config.d/default`.
+- Log out and back in after install so the `i2c` group (external monitor brightness) applies.
 
 - If you are experiencing issues with your cursor, edit `/etc/greetd/regreet.toml` and uncomment `WLR_NO_HARDWARE_CURSORS = "1"`
  

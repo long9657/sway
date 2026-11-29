@@ -1,4 +1,0 @@
-#!/bin/bash
-pkill swaybg
-swaybg -i "${HOME}/dotfiles/wezterm/.config/wezterm/bg/d.jpg" -m fill &
- 
