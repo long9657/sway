@@ -24,4 +24,3 @@ for_window [app_id="Chromium"] inhibit_idle fullscreen
 
 # Workspace rules
 for_window [app_id="firefox"] move container to workspace 2
-for_window [app_id="kitty"] move container to workspace 1
