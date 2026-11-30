@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""sway-session: save / restore open windows (workspace + command).
+
+Usage:
+  sway-session save      # save current windows to state file
+  sway-session restore   # relaunch saved windows onto their workspaces
+  sway-session daemon    # auto-save on every window/workspace change (debounced)
+
+Optional overrides: ~/.config/sway-session/commands.json
+  {"app_id_or_class": ["command", "args"]}
+"""
+import json, os, subprocess, sys, time, threading, shlex
+
+STATE = os.path.expanduser("~/.local/state/sway-session.json")
+LOCK = os.path.expanduser("~/.local/state/sway-session.lock")
+OVERRIDES = os.path.expanduser("~/.config/sway-session/commands.json")
+# Apps we never restore (launchers, bars, popups...)
+# Apps that restore their own windows: launch once, then just move each window
+SELF_RESTORE = {"firefox", "firefox-esr"}
+IGNORE = {"", "wofi", "rofi", "fuzzel", "noctalia", "waybar", "polkit-gnome-authentication-agent-1"}
+
+
+def msg(*args):
+    return subprocess.run(["swaymsg", *args], capture_output=True, text=True).stdout
+
+
+def get_cmdline(pid):
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            parts = [p.decode() for p in f.read().split(b"\0") if p]
+        return parts
+    except OSError:
+        return None
+
+
+def walk(node, ws=None, out=None):
+    if out is None:
+        out = []
+    if node.get("type") == "workspace":
+        ws = node.get("name")
+    if node.get("pid") and node.get("type") in ("con", "floating_con") and not node.get("nodes"):
+        app = node.get("app_id") or (node.get("window_properties") or {}).get("class") or ""
+        out.append({
+            "ws": ws, "app": app, "pid": node["pid"],
+            "floating": node.get("type") == "floating_con",
+        })
+    for key in ("nodes", "floating_nodes"):
+        for n in node.get(key, []):
+            walk(n, ws, out)
+    return out
+
+
+def load_overrides():
+    try:
+        with open(OVERRIDES) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save():
+    tree = json.loads(msg("-t", "get_tree"))
+    over = load_overrides()
+    items = []
+    for w in walk(tree):
+        if w["ws"] == "__i3_scratch" or w["app"] in IGNORE:
+            continue
+        cmd = over.get(w["app"]) or get_cmdline(w["pid"])
+        if not cmd:
+            continue
+        items.append({"ws": w["ws"], "app": w["app"], "cmd": cmd, "floating": w["floating"]})
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(items, f, indent=2)
+    os.replace(tmp, STATE)  # atomic: never leaves a half-written file
+    return len(items)
+
+
+def restore():
+    try:
+        with open(STATE) as f:
+            items = json.load(f)
+    except (OSError, ValueError):
+        print("no saved session", file=sys.stderr)
+        return
+
+    # Windows already open (so we don't duplicate them if run twice)
+    existing = [w["app"] for w in walk(json.loads(msg("-t", "get_tree")))]
+
+    pending = []  # apps we launched, waiting for their window
+    for it in items:
+        if it["app"] in existing:
+            existing.remove(it["app"])
+            continue
+        pending.append(it)
+    if not pending:
+        return
+
+    import select
+    open(LOCK, "w").close()  # tell daemon not to save while we restore
+    sub = subprocess.Popen(["swaymsg", "-m", "-t", "subscribe", '["window"]'],
+                           stdout=subprocess.PIPE, text=True)
+    try:
+        launched = set()
+        for it in pending:
+            follower = it["app"] in SELF_RESTORE and it["app"] in launched
+            if not follower:
+                subprocess.Popen(it["cmd"], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                launched.add(it["app"])
+            # wait for this app's window, then move it (followers: app opens it itself)
+            end = time.time() + (8 if follower else 15)
+            while time.time() < end:
+                r, _, _ = select.select([sub.stdout], [], [], 0.5)
+                if not r:
+                    continue
+                try:
+                    ev = json.loads(sub.stdout.readline())
+                except ValueError:
+                    continue
+                if ev.get("change") != "new":
+                    continue
+                c = ev["container"]
+                app = c.get("app_id") or (c.get("window_properties") or {}).get("class") or ""
+                if app != it["app"]:
+                    continue
+                cid = c["id"]
+                cmds = [f'[con_id={cid}] move container to workspace "{it["ws"]}"']
+                if it["floating"]:
+                    cmds.append(f"[con_id={cid}] floating enable")
+                msg(";".join(cmds))
+                break
+    finally:
+        sub.kill()
+        time.sleep(3)
+        try:
+            os.remove(LOCK)
+        except OSError:
+            pass
+
+
+def daemon():
+    last = [0.0]
+    lock = threading.Lock()
+
+    def delayed_save():
+        time.sleep(2)  # debounce: let the window settle
+        with lock:
+            if os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < 120:
+                return
+            if time.time() - last[0] >= 2:
+                save()
+                last[0] = time.time()
+
+    sub = subprocess.Popen(
+        ["swaymsg", "-m", "-t", "subscribe", '["window","workspace"]'],
+        stdout=subprocess.PIPE, text=True)
+    for line in sub.stdout:
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        # skip 'focus' noise; only structural changes
+        if ev.get("change") in ("new", "close", "move"):
+            threading.Thread(target=delayed_save, daemon=True).start()
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "save":
+        print(f"saved {save()} windows -> {STATE}")
+    elif cmd == "restore":
+        restore()
+    elif cmd == "daemon":
+        daemon()
+    else:
+        print(__doc__)
+        sys.exit(1)

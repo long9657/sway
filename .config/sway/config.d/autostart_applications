@@ -30,3 +30,7 @@ exec sleep 2 && firewall-applet
 # Kanshi
 exec_always "pkill kanshi; kanshi &"
 
+
+# sway-session: auto save / restore open windows
+exec_always --no-startup-id pgrep -f "^python3 .*sway-session daemon" >/dev/null || ~/.config/sway/scripts/sway-session daemon
+exec --no-startup-id ~/.config/sway/scripts/sway-session restore
